@@ -3,6 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "description": "A zero-knowledge password manager that keeps its vault on your own machine.",
+  "license": "MIT",
+  "author": "Aeint Kyi Pyar Soe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AeintKyiPyarSoe/tumbler.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.13"
