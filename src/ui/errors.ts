@@ -6,7 +6,7 @@ export function explain(error: unknown): string {
   if (error instanceof IntegrityError) return error.message
   if (error instanceof ApiError) {
     if (error.code === 'too_many_attempts') return `Too many tries. Wait ${error.retryAfter} s, then try again.`
-    if (error.code === 'offline') return 'Tumbler’s server has stopped. Start it again with npm start.'
+    if (error.code === 'offline') return 'Tumbler has stopped. Start it again.'
     if (error.code === 'already_exists') return 'A vault already exists here. Reload the page to unlock it.'
     if (error.code === 'conflict') return 'Another tab keeps changing the vault. Try again.'
   }

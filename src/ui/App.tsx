@@ -21,7 +21,7 @@ export function App() {
     return (
       <main className="offline">
         <h1>Tumbler isn’t running</h1>
-        <p>Start it with <code>npm start</code>, then reload this page.</p>
+        <p>Open Tumbler.exe, or run <code>npm start</code>, then reload this page.</p>
       </main>
     )
   return (
