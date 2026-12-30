@@ -69,5 +69,12 @@ jobs:
           EOF
             printf '\nSHA-256 of Tumbler.exe: `%s`\n' "$(sha256sum release/Tumbler.exe | cut -d' ' -f1)"
           } > notes.md
-          gh release create "$GITHUB_REF_NAME" release/Tumbler.exe release/THIRD-PARTY-LICENSES.txt \
-            --verify-tag --title "Tumbler ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          # Publishing from GitHub's release page makes the release along with the tag, so it may exist already.
+          title="Tumbler ${GITHUB_REF_NAME#v}"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/Tumbler.exe release/THIRD-PARTY-LICENSES.txt --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" release/Tumbler.exe release/THIRD-PARTY-LICENSES.txt \
+              --verify-tag --title "$title" --notes-file notes.md
+          fi
