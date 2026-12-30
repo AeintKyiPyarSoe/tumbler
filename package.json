@@ -18,6 +18,8 @@
     "dev": "vite",
     "dev:server": "tsx watch server/index.ts",
     "build": "tsc --noEmit && vite build",
+    "build:exe": "node scripts/build-exe.ts",
+    "check:exe": "tsx scripts/check-exe.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -39,6 +41,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "resedit": "^3.1.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",

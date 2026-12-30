@@ -1,0 +1,73 @@
+name: Windows program
+
+# Tests Tumbler and packs Tumbler.exe on every push. A v* tag also publishes it as a release.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1 # this copy of Node ends up inside Tumbler.exe
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:exe
+      - run: npm run check:exe
+      - name: Show the finished program
+        shell: pwsh
+        run: |
+          (Get-Item release/Tumbler.exe).VersionInfo | Format-List ProductName, FileDescription, FileVersion, ProductVersion
+          Get-FileHash release/Tumbler.exe | Format-List
+          Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Group-Object Name | Format-Table Name, Count
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Tumbler-windows
+          path: release/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag matches package.json
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name Tumbler-windows --dir release
+          {
+            cat <<'EOF'
+          Tumbler for Windows, as one program. Nothing to install.
+
+          1. Download **Tumbler.exe** below and open it. It needs 64-bit Windows 10 or 11.
+          2. Windows may say it protected your PC, because the program is not code-signed. Choose **More info**, then **Run anyway**.
+          3. Tumbler opens in your browser. Keep its small window open while you use it, and close that window to stop.
+
+          Your vault is saved in `.tumbler\vault.db` in your user folder, the same place `npm start` uses.
+
+          > [!WARNING]
+          > This is a portfolio project and has not had an independent security audit. There is no way to recover a forgotten master password.
+          EOF
+            printf '\nSHA-256 of Tumbler.exe: `%s`\n' "$(sha256sum release/Tumbler.exe | cut -d' ' -f1)"
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" release/Tumbler.exe release/THIRD-PARTY-LICENSES.txt \
+            --verify-tag --title "Tumbler ${GITHUB_REF_NAME#v}" --notes-file notes.md

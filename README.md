@@ -11,6 +11,14 @@ The browser page does all the encryption. The local server stores the result in 
 
 ## Run it
 
+### On Windows
+
+Download **Tumbler.exe** from the [latest release](https://github.com/AeintKyiPyarSoe/tumbler/releases/latest) and open it. There is nothing to install. A small window shows that Tumbler is running, and the page opens in your browser. Keep that window open while you use Tumbler, and close it to stop.
+
+It needs 64-bit Windows 10 or 11. The program is not code-signed, so Windows may say it protected your PC: choose **More info**, then **Run anyway**. To check the download first, run `Get-FileHash Tumbler.exe` in PowerShell and compare the result with the SHA-256 on the release page.
+
+### From source
+
 Needs [Node](https://nodejs.org) 22.13 or newer.
 
 ```sh
@@ -22,7 +30,7 @@ npm start
 
 Then open <http://127.0.0.1:4477> and choose a master password. Node may print a warning that SQLite is experimental, which is expected.
 
-The vault is saved in `.tumbler/vault.db` in your home folder. To use another file, run `npm start -- path/to/other.db` or set `TUMBLER_DB`. To use another port, set `TUMBLER_PORT`.
+Both ways save the vault in `.tumbler/vault.db` in your home folder. To use another file, run `npm start -- path/to/other.db` or `Tumbler.exe path\to\other.db`, or set `TUMBLER_DB`. To use another port, set `TUMBLER_PORT`.
 
 ## What it does
 
@@ -97,6 +105,7 @@ src/vault/            The unlocked vault: saving, conflicts, tamper checks, back
 src/lib/              Generator, strength, CSV import, clipboard, file scan
 src/ui/               React interface
 server/               Local server, sessions, SQLite storage
+scripts/              Packs and checks Tumbler.exe
 tests/                Theft and tampering, crypto vectors, server, vault, helpers
 ```
 
@@ -117,6 +126,8 @@ npm run dev
 ```
 
 Name a throwaway file as above, or the dev server opens your real vault. Before sending a change, run `npm run typecheck` and `npm test`. The tests use temporary vaults and never touch yours.
+
+`npm run build:exe` packs `release/Tumbler.exe` on Windows with Node 26, and `npm run check:exe` tries it on a throwaway vault. GitHub Actions does both on every push, and publishes a release when a `v*` tag matches the version in `package.json`.
 
 Bug reports and pull requests are welcome. If a change affects what an attacker can do, please update the threat model and add a test for it.
 
