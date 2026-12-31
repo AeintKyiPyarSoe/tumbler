@@ -1,9 +1,9 @@
 import { type Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { z } from 'zod'
-import { CommitBody, CreateBody, type ErrorCode, RekeyBody, type Snapshot, type Status, UnlockBody, type UnlockReply } from '../shared/protocol.ts'
+import { CommitBody, CreateBody, type ErrorCode, MAX_REQUEST_BYTES, RekeyBody, type Snapshot, type Status, UnlockBody, type UnlockReply } from '../shared/protocol.ts'
 import { makeVerifier, Sessions, Throttle, verify } from './auth.ts'
-import type { VaultStore } from './db.ts'
+import { VaultFullError, type VaultStore } from './db.ts'
 
 export type Assets = Map<string, { body: Uint8Array<ArrayBuffer>; type: string }>
 
@@ -31,7 +31,7 @@ const CSP = [
   'trusted-types tumbler',
 ].join('; ')
 
-const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500, code: ErrorCode, extra = {}) =>
+const fail = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500, code: ErrorCode, extra = {}) =>
   c.json({ error: code, ...extra }, status)
 
 export function createApp({ store, hosts, devOrigins = [], assets = new Map() }: Options) {
@@ -41,14 +41,13 @@ export function createApp({ store, hosts, devOrigins = [], assets = new Map() }:
   const app = new Hono()
 
   app.onError((error, c) => {
+    if (error instanceof VaultFullError) return fail(c, 413, 'vault_full')
     console.error(error)
     return fail(c, 500, 'server_error')
   })
 
+  // First, so that refusals carry these headers too.
   app.use(async (c, next) => {
-    if (!hosts.includes(c.req.header('host') ?? '')) return fail(c, 403, 'forbidden')
-    const origin = c.req.header('origin')
-    if (origin && !origins.has(origin)) return fail(c, 403, 'forbidden')
     await next()
     c.header('Content-Security-Policy', CSP)
     c.header('X-Content-Type-Options', 'nosniff')
@@ -58,7 +57,13 @@ export function createApp({ store, hosts, devOrigins = [], assets = new Map() }:
     c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
     c.header('Cache-Control', 'no-store')
   })
-  app.use('/api/*', bodyLimit({ maxSize: 32 * 1024 * 1024 }))
+  app.use(async (c, next) => {
+    if (!hosts.includes(c.req.header('host') ?? '')) return fail(c, 403, 'forbidden')
+    const origin = c.req.header('origin')
+    if (origin && !origins.has(origin)) return fail(c, 403, 'forbidden')
+    await next()
+  })
+  app.use('/api/*', bodyLimit({ maxSize: MAX_REQUEST_BYTES, onError: (c) => fail(c, 413, 'vault_full') }))
 
   // A JSON content type cannot be sent cross-site without a CORS preflight,
   // which this server never grants.
@@ -130,6 +135,9 @@ export function createApp({ store, hosts, devOrigins = [], assets = new Map() }:
     sessions.endAll()
     return c.json({ token: sessions.start() })
   })
+
+  /** Sent while the page is unlocked. The page itself decides when idle means locked. */
+  app.post('/api/keep-alive', (c) => (signedIn(c) ? c.json({ ok: true }) : fail(c, 401, 'locked')))
 
   app.post('/api/lock', (c) => {
     sessions.end(token(c))

@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { CommitBody, KdfParams, Sealed, SealedItem, Snapshot } from '../shared/protocol.ts'
+import { type CommitBody, type KdfParams, MAX_ITEM_BYTES, MAX_ITEMS, type Sealed, type SealedItem, type Snapshot } from '../shared/protocol.ts'
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS vault (
@@ -45,6 +45,9 @@ interface ItemRow {
 const blob = (b64: string) => Buffer.from(b64, 'base64')
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
 const sealed = (nonce: Uint8Array, ct: Uint8Array): Sealed => ({ nonce: b64(nonce), ct: b64(ct) })
+
+/** Saving this would make a vault too big to open or restore again. */
+export class VaultFullError extends Error {}
 
 /** Plain storage. It cannot decrypt anything, and never holds a key that could. */
 export class VaultStore {
@@ -128,7 +131,14 @@ export class VaultStore {
       this.#write(snapshot, verifier)
       return true
     })
-    if (done) this.#db.exec('VACUUM')
+    // The change is already saved, and secure_delete has wiped the old rows. This
+    // only shrinks the file, so failing here must not look like a failed change.
+    if (done)
+      try {
+        this.#db.exec('VACUUM')
+      } catch (error) {
+        console.error('The vault file could not be compacted:', error)
+      }
     return done
   }
 
@@ -146,6 +156,9 @@ export class VaultStore {
   #put(items: SealedItem[]) {
     const put = this.#db.prepare('INSERT OR REPLACE INTO items (id, rev, nonce, ct) VALUES (?, ?, ?, ?)')
     for (const i of items) put.run(i.id, i.rev, blob(i.nonce), blob(i.ct))
+    if (!items.length) return // deleting must still work in a vault that is too big
+    const { count, bytes } = this.#db.prepare('SELECT COUNT(*) AS count, SUM(LENGTH(ct)) AS bytes FROM items').get() as { count: number; bytes: number }
+    if (count > MAX_ITEMS || bytes > MAX_ITEM_BYTES) throw new VaultFullError()
   }
 
   #transaction<T>(work: () => T): T {

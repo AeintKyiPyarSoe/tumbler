@@ -12,7 +12,7 @@ test('ciphertext needs a session', async () => {
   const { newApi, request } = setup()
   await Vault.create(MASTER, newApi(), quickArgon2)
   for (const path of ['snapshot', 'raw']) expect((await request(`/api/${path}`)).status).toBe(401)
-  for (const path of ['commit', 'rekey']) expect((await request(`/api/${path}`, json({}))).status).toBe(401)
+  for (const path of ['commit', 'rekey', 'keep-alive']) expect((await request(`/api/${path}`, json({}))).status).toBe(401)
   expect((await request('/api/snapshot', { headers: { Authorization: 'Bearer guess' } })).status).toBe(401)
 })
 
@@ -25,11 +25,13 @@ test('other hosts, other origins and form posts are turned away', async () => {
   expect((await request('/api/unlock', { ...json(wrong), headers: { 'Content-Type': 'text/plain' } })).status).toBe(400)
 })
 
-test('responses carry a strict content security policy', async () => {
+test('responses carry a strict content security policy, refusals included', async () => {
   const { request } = setup()
-  const csp = (await request('/api/status')).headers.get('content-security-policy')
-  expect(csp).toContain("default-src 'none'")
-  expect(csp).not.toMatch(/unsafe-inline|'unsafe-eval'/)
+  for (const headers of [{}, { host: 'evil.example' }, { origin: 'https://evil.example' }]) {
+    const csp = (await request('/api/status', { headers: headers as Record<string, string> })).headers.get('content-security-policy')
+    expect(csp).toContain("default-src 'none'")
+    expect(csp).not.toMatch(/unsafe-inline|'unsafe-eval'/)
+  }
 })
 
 test('repeated wrong guesses are slowed down', async () => {
@@ -51,7 +53,7 @@ test('the wait doubles up to a minute, and success clears it', () => {
 test('idle sessions expire', () => {
   const sessions = new Sessions()
   const token = sessions.start(0)
-  expect(sessions.touch(token, 14 * 60_000)).toBe(true)
-  expect(sessions.touch(token, 28 * 60_000)).toBe(true)
-  expect(sessions.touch(token, 44 * 60_000)).toBe(false)
+  expect(sessions.touch(token, 19 * 60_000)).toBe(true)
+  expect(sessions.touch(token, 38 * 60_000)).toBe(true)
+  expect(sessions.touch(token, 59 * 60_000)).toBe(false)
 })

@@ -51,3 +51,23 @@ test('only web addresses become links', () => {
   expect(safeUrl('data:text/html,x')).toBeUndefined()
   expect(safeUrl('')).toBeUndefined()
 })
+
+test('a Bitwarden export keeps two-factor keys, custom fields and folders in the notes', () => {
+  const { entries } = importCsv(
+    'folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n' +
+      'Work,1,login,Bank,my note,"PIN: 0000\nBranch: 7",0,https://bank.example,me,pw,EXAMPLESEED\n' +
+      ',,login,Plain,,,0,,me,pw,\n',
+  )
+  expect(entries.map((e) => e.notes)).toEqual([
+    'my note\nFolder: Work\nCustom fields: PIN: 0000\nBranch: 7\nTwo-factor key (TOTP): EXAMPLESEED',
+    '',
+  ])
+})
+
+test('a Firefox export brings no bookkeeping into the notes', () => {
+  const { entries } = importCsv(
+    'url,username,password,httpRealm,formActionOrigin,guid,timeCreated,timeLastUsed,timePasswordChanged\n' +
+      'https://a.example,me,pw,,https://a.example,{1},1,2,3\n',
+  )
+  expect(entries).toEqual([{ title: 'a.example', url: 'https://a.example', username: 'me', password: 'pw', notes: '' }])
+})

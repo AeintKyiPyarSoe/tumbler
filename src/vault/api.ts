@@ -64,6 +64,9 @@ export class Api {
       bytes: new Uint8Array(await response.arrayBuffer()),
     }
   }
+  async keepAlive() {
+    await this.#call('keep-alive', {})
+  }
   async lock() {
     await this.#call('lock', {}, { keepalive: true })
     this.#token = ''

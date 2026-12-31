@@ -34,7 +34,9 @@ export function Settings({ tools, lockMinutes, onLockMinutes }: Props) {
     try {
       const { entries, skipped } = importCsv(await file.text())
       if (!entries.length) return say('That file has no passwords in it.')
-      await run(() => vault.add(...entries), `${entries.length} imported${skipped ? `, ${skipped} skipped` : ''}. Now delete the CSV: it isn’t encrypted.`)
+      await run(() => vault.add(...entries), skipped
+        ? `${entries.length} imported. ${skipped} skipped because something in them is too long: add those by hand, then delete the CSV. It isn’t encrypted.`
+        : `${entries.length} imported. Now delete the CSV: it isn’t encrypted.`)
     } catch (error) {
       say(explain(error))
     }
@@ -59,7 +61,7 @@ export function Settings({ tools, lockMinutes, onLockMinutes }: Props) {
       </section>
       <section>
         <h2>Import</h2>
-        <p>Takes a CSV file exported from Chrome, Edge, Firefox or Bitwarden.</p>
+        <p>Takes a CSV file exported from Chrome, Edge, Firefox or Bitwarden. Two-factor keys, custom fields and folders are kept in each entry’s notes.</p>
         <button onClick={() => csv.current!.click()}>Choose a CSV file</button>
         <input ref={csv} type="file" accept=".csv,text/csv" hidden onChange={importFile} />
       </section>

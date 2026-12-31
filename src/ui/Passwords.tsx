@@ -16,7 +16,7 @@ interface Props {
 export function Passwords({ tools, selected, onSelect }: Props) {
   const { vault, run } = tools
   const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState<'new' | 'existing'>()
+  const [editing, setEditing] = useState<'new' | Entry>()
   const entries = vault.entries
   const entry = entries.find((e) => e.id === selected)
 
@@ -50,19 +50,19 @@ export function Passwords({ tools, selected, onSelect }: Props) {
       <section className="detail">
         {editing ? (
           <Editor
-            key={editing === 'existing' ? entry?.id : 'new'}
-            initial={editing === 'existing' ? entry : undefined}
+            key={editing === 'new' ? 'new' : editing.id}
+            initial={editing === 'new' ? undefined : editing}
             onCancel={() => setEditing(undefined)}
             onSave={async (fields) => {
               const ok = await run(async () => {
-                if (editing === 'existing' && entry) await vault.update(entry.id, fields)
+                if (editing !== 'new') await vault.update(editing.id, fields, editing)
                 else onSelect((await vault.add(fields))[0]!.id)
               }, 'Saved and encrypted.')
               if (ok) setEditing(undefined)
             }}
           />
         ) : entry ? (
-          <Detail key={entry.id} entry={entry} tools={tools} onBack={() => pick(undefined)} onEdit={() => setEditing('existing')} />
+          <Detail key={entry.id} entry={entry} tools={tools} onBack={() => pick(undefined)} onEdit={() => setEditing(entry)} />
         ) : (
           <div className="empty">
             <h1>{entries.length ? `${entries.length} ${entries.length === 1 ? 'password' : 'passwords'}` : 'Your vault is empty'}</h1>

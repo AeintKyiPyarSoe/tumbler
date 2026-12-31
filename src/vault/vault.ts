@@ -4,11 +4,28 @@ import type { Argon2 } from '../crypto/argon2.ts'
 import { createVaultKey, deriveKeys, newKdfParams, unwrapVaultKey } from '../crypto/keys.ts'
 import { openJson, sealJson } from '../crypto/seal.ts'
 import { type Api, ApiError } from './api.ts'
-import { Entry, type EntryFields } from './entry.ts'
+import { Entry, EntryFields } from './entry.ts'
 
 /** The stored data does not match what this vault wrote. */
 export class IntegrityError extends Error {}
 export class WrongPasswordError extends Error {}
+/** Another tab changed the same part of the same entry. */
+export class EditConflictError extends Error {}
+
+const FIELD_NAMES: Record<keyof EntryFields, string> = {
+  title: 'name', username: 'username', password: 'password', url: 'website', notes: 'notes',
+}
+
+/** Puts one edit on top of whatever was saved since that edit began. */
+function mergeEdit(base: EntryFields, mine: EntryFields, saved: EntryFields): EntryFields {
+  const merged = { ...mine }
+  for (const key of EntryFields.keyof().options) {
+    if (mine[key] === base[key]) merged[key] = saved[key]
+    else if (saved[key] !== base[key] && saved[key] !== mine[key])
+      throw new EditConflictError(`The ${FIELD_NAMES[key]} was also changed in another tab, so nothing was saved. Copy what you need from here, then cancel to see the other version.`)
+  }
+  return merged
+}
 
 /** The encrypted table of contents: which entries exist, and at which revision. */
 const Manifest = z.object({ items: z.record(z.uuid(), z.number()) })
@@ -104,6 +121,20 @@ export class Vault {
   }
 
   static async unlock(password: string, api: Api, argon2: Argon2): Promise<Vault> {
+    return new Vault(api, argon2, await Vault.#signIn(password, api, argon2))
+  }
+
+  /** Signs in again after the server ended the session, keeping this page and what is typed in it. */
+  signInAgain(password: string): Promise<void> {
+    return this.#enqueue(async () => {
+      const contents = await Vault.#signIn(password, this.api, this.argon2)
+      if (contents.header.vaultId !== this.header.vaultId) throw new IntegrityError('A different vault is open now. Lock this page and start again.')
+      if (contents.rev < this.rev) throw new IntegrityError('The vault file was replaced with an older copy.')
+      this.#contents = contents
+    })
+  }
+
+  static async #signIn(password: string, api: Api, argon2: Argon2): Promise<Contents> {
     const status = await api.status()
     if (!status.exists) throw new ApiError('not_found')
     // Checked before deriving: weakened settings must never see the password.
@@ -117,7 +148,7 @@ export class Vault {
     const vaultKey = await unwrapVaultKey(kek, parsed.header).catch(() => {
       throw new IntegrityError('The password is right, but the vault’s stored key was altered.')
     })
-    return new Vault(api, argon2, await openSnapshot(vaultKey, parsed))
+    return openSnapshot(vaultKey, parsed)
   }
 
   /** Opens an encrypted backup and makes it this machine's vault. */
@@ -159,10 +190,12 @@ export class Vault {
     return added
   }
 
-  async update(id: string, fields: EntryFields): Promise<void> {
+  /** `base` is the entry as it was when editing began, to tell this edit from another tab's. */
+  async update(id: string, edit: EntryFields, base: EntryFields | undefined = this.#contents.entries.get(id)): Promise<void> {
     const now = Date.now()
     await this.#change((entries) => {
       const old = entries.get(id)
+      const fields = old && base ? mergeEdit(base, edit, old) : edit
       return {
         upserts: [{
           ...fields,

@@ -44,15 +44,18 @@ Both ways save the vault in `.tumbler/vault.db` in your home folder. To use anot
 
 ## What it does
 
-- Stores logins and notes, with search, a password and passphrase generator, and CSV import from Chrome, Edge, Firefox and Bitwarden
+- Stores logins and notes, with search, a password and passphrase generator, and CSV import from Chrome, Edge, Firefox and Bitwarden (two-factor keys and custom fields go into the notes)
 - **Checkup** finds weak, reused and old passwords, without sending anything anywhere
 - **Thief's view** reads the real vault file from disk, searches it for your secrets, and lets you try to guess the master password offline
+- Keeps edits from several tabs together, and refuses a save that would overwrite another tab's change
 - Locks after 1, 5 or 15 idle minutes, and clears copied passwords from the clipboard ([with limits](#what-it-does-not-protect-against))
 - Saves encrypted backups that open only with the master password they were made under
 
 ![A saved login, with digits and symbols of its password in different colours](docs/passwords.png)
 
 ![Thief's view: raw bytes of the vault file, and a search that found none of the saved secrets](docs/thief.png)
+
+One vault holds up to 20,000 entries, or 64 MiB of encrypted entries.
 
 ### Restoring a backup
 
@@ -116,7 +119,7 @@ src/lib/              Generator, strength, CSV import, clipboard, file scan
 src/ui/               React interface
 server/               Local server, sessions, SQLite storage
 scripts/              Packs and checks Tumbler.exe
-tests/                Theft and tampering, crypto vectors, server, vault, helpers
+tests/                Theft and tampering, crypto vectors, server, vault, interface, helpers
 ```
 
 Main choices:
@@ -135,9 +138,9 @@ npm run dev:server -- demo.db
 npm run dev
 ```
 
-Name a throwaway file as above, or the dev server opens your real vault. Before sending a change, run `npm run typecheck` and `npm test`. The tests use temporary vaults and never touch yours.
+Name a throwaway file as above, or the dev server opens your real vault. Before sending a change, run `npm run typecheck` and `npm test`. The tests use temporary vaults and never touch yours. The interface tests run the real page against a real server, in a stand-in browser.
 
-`npm run build:exe` packs `release/Tumbler.exe` on Windows with Node 26, and `npm run check:exe` tries it on a throwaway vault. GitHub Actions does both on every push, and publishes a release when a `v*` tag matches the version in `package.json`.
+`npm run build:exe` packs `release/Tumbler.exe` on Windows with Node 26, and `npm run check:exe` tries it on a throwaway vault. GitHub Actions does both on every push, and publishes a release when a `v*` tag matches the version in `package.json`. What changed in each version is in the [changelog](CHANGELOG.md).
 
 Bug reports and pull requests are welcome. If a change affects what an attacker can do, please update the threat model and add a test for it.
 

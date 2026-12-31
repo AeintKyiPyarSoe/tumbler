@@ -11,7 +11,8 @@ export const makeVerifier = (authKey: string) => sha256(Buffer.from(authKey, 'ba
 
 export const verify = (authKey: string, verifier: Uint8Array) => timingSafeEqual(makeVerifier(authKey), verifier)
 
-const IDLE_MS = 15 * 60_000
+// Longer than the page's longest idle lock, so the page always locks first.
+const IDLE_MS = 20 * 60_000
 
 /** Session tokens live in memory only, and only as hashes. */
 export class Sessions {

@@ -213,6 +213,9 @@ caption { text-align: left; font-weight: 650; padding-bottom: 0.4rem; }
 th, td { text-align: left; font-weight: 400; padding: 0.6rem 1.5rem 0.6rem 0; border-top: 1.5px solid var(--line); vertical-align: top; }
 td { font-weight: 650; padding-right: 0; }
 
+.over { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; overflow: auto; padding: 1rem; background: rgb(20 28 56 / 0.6); }
+.over form { display: grid; gap: 0.9rem; width: min(28rem, 100%); padding: 1.5rem; border-radius: 6px; background: var(--sheet); }
+
 .toast { position: fixed; z-index: 5; left: 50%; bottom: 1.5rem; max-width: calc(100vw - 2rem); width: max-content; padding: 0.75rem 1.1rem; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 600; transform: translate(-50%, 0.75rem); opacity: 0; pointer-events: none; transition: opacity 160ms, transform 160ms; }
 .toast[data-on='true'] { opacity: 1; transform: translate(-50%, 0); }
 

@@ -6,6 +6,7 @@ import type { Vault } from '../vault/vault.ts'
 import { Checkup } from './Checkup.tsx'
 import { explain } from './errors.ts'
 import { Passwords } from './Passwords.tsx'
+import { SignInAgain } from './SignInAgain.tsx'
 import { Settings } from './Settings.tsx'
 import { ThiefView } from './ThiefView.tsx'
 
@@ -33,7 +34,10 @@ export function Workspace({ vault }: { vault: Vault }) {
   const [lockMinutes, setLockMinutes] = useState(getLockMinutes)
   const [, refresh] = useState(0)
   const [rolledBack, setRolledBack] = useState(() => vault.rev < lastSeenRev(vault.header.vaultId))
+  const [signedOut, setSignedOut] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
   const lastActive = useRef(Date.now())
+  const lastPing = useRef(Date.now())
 
   const say = useCallback((text: string) => setToast((t) => ({ text, id: t.id + 1 })), [])
   useEffect(() => {
@@ -50,7 +54,11 @@ export function Workspace({ vault }: { vault: Vault }) {
     const active = () => (lastActive.current = Date.now())
     // Compares clock times, so waking from sleep locks at once.
     const check = () => {
-      if (Date.now() - lastActive.current > lockMinutes * 60_000) void lock(vault)
+      if (Date.now() - lastActive.current > lockMinutes * 60_000) return void lock(vault)
+      // The server sees requests, not typing, so tell it this page is still in use.
+      if (Date.now() - lastPing.current < 60_000) return
+      lastPing.current = Date.now()
+      vault.api.keepAlive().catch(() => {}) // the next save says what is wrong
     }
     const timer = setInterval(check, 5_000)
     const back = () => check()
@@ -73,7 +81,7 @@ export function Workspace({ vault }: { vault: Vault }) {
         if (done) say(done)
         return true
       } catch (error) {
-        if (error instanceof ApiError && error.code === 'locked') location.reload()
+        if (error instanceof ApiError && error.code === 'locked') setSignedOut(true)
         else say(explain(error))
         return false
       }
@@ -91,41 +99,52 @@ export function Workspace({ vault }: { vault: Vault }) {
   }
 
   return (
-    <div className="workspace">
-      <header>
-        <img src="/icon.svg" alt="" width="28" height="28" />
-        <nav aria-label="Main">
-          {TABS.map((t) => (
-            <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => { setTab(t); setSelected(undefined) }}>{t}</button>
-          ))}
-        </nav>
-        <button className="lock-button" onClick={() => lock(vault)}>Lock</button>
-      </header>
+    <>
+      {signedOut && <SignInAgain vault={vault} onDone={() => setSignedOut(false)} onLock={() => lock(vault)} />}
+      <div className="workspace" inert={signedOut}>
+        <header>
+          <img src="/icon.svg" alt="" width="28" height="28" />
+          <nav aria-label="Main">
+            {TABS.map((t) => (
+              <button key={t} aria-current={t === tab ? 'page' : undefined} onClick={() => { setTab(t); setSelected(undefined) }}>{t}</button>
+            ))}
+          </nav>
+          <button className="lock-button" onClick={() => lock(vault)}>Lock</button>
+        </header>
 
-      {rolledBack && (
-        <div className="alarm" role="alert">
-          <p><strong>This vault is older than the one you last used here.</strong> If you didn’t put back an old copy yourself, someone else may have.</p>
-          <button onClick={() => setRolledBack(false)}>I did this</button>
-        </div>
-      )}
-      {vault.damage.length > 0 && (
-        <div className="alarm" role="alert">
-          <p>
-            <strong>{vault.damage.length} {vault.damage.length === 1 ? 'entry was' : 'entries were'} changed outside Tumbler.</strong>{' '}
-            {(['altered', 'missing', 'unexpected'] as const)
-              .map((kind) => [vault.damage.filter((d) => d.kind === kind).length, kind] as const)
-              .filter(([n]) => n).map(([n, kind]) => `${n} ${kind}`).join(', ')}. The rest are intact. Restore a backup to get them back.
-          </p>
-          <button onClick={() => tools.run(() => vault.discardDamage(), 'Damaged entries removed.')}>Remove them</button>
-        </div>
-      )}
+        {rolledBack && (
+          <div className="alarm" role="alert">
+            <p><strong>This vault is older than the one you last used here.</strong> If you didn’t put back an old copy yourself, someone else may have.</p>
+            <button onClick={() => setRolledBack(false)}>I did this</button>
+          </div>
+        )}
+        {vault.damage.length > 0 && (
+          <div className="alarm" role="alert">
+            <p>
+              <strong>{vault.damage.length} {vault.damage.length === 1 ? 'entry was' : 'entries were'} changed outside Tumbler.</strong>{' '}
+              {(['altered', 'missing', 'unexpected'] as const)
+                .map((kind) => [vault.damage.filter((d) => d.kind === kind).length, kind] as const)
+                .filter(([n]) => n).map(([n, kind]) => `${n} ${kind}`).join(', ')}. The rest are intact. Restore a backup to get them back.
+            </p>
+            {discarding ? (
+              <p className="confirm">
+                Remove for good?
+                <button className="danger" onClick={() => { setDiscarding(false); void tools.run(() => vault.discardDamage(), 'Damaged entries removed.') }}>Remove</button>
+                <button onClick={() => setDiscarding(false)} autoFocus>Keep them</button>
+              </p>
+            ) : (
+              <button onClick={() => setDiscarding(true)}>Remove them</button>
+            )}
+          </div>
+        )}
 
-      {tab === 'Passwords' && <Passwords tools={tools} selected={selected} onSelect={setSelected} />}
-      {tab === 'Checkup' && <Checkup entries={vault.entries} onShow={show} />}
-      {tab === 'Thief’s view' && <ThiefView vault={vault} />}
-      {tab === 'Settings' && <Settings tools={tools} lockMinutes={lockMinutes} onLockMinutes={setLockMinutes} />}
+        {tab === 'Passwords' && <Passwords tools={tools} selected={selected} onSelect={setSelected} />}
+        {tab === 'Checkup' && <Checkup entries={vault.entries} onShow={show} />}
+        {tab === 'Thief’s view' && <ThiefView vault={vault} />}
+        {tab === 'Settings' && <Settings tools={tools} lockMinutes={lockMinutes} onLockMinutes={setLockMinutes} />}
 
-      <div className="toast" role="status" data-on={!!toast.text}>{toast.text}</div>
-    </div>
+        <div className="toast" role="status" data-on={!!toast.text}>{toast.text}</div>
+      </div>
+    </>
   )
 }

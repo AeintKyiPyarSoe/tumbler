@@ -5,6 +5,12 @@ import { z } from 'zod'
 // Zod's JIT needs eval, which the page's CSP forbids.
 z.config({ jitless: true })
 
+/** What one vault may hold, so that everything saved can also be opened, backed up and restored. */
+export const MAX_ITEMS = 20_000
+export const MAX_ITEM_BYTES = 64 * 1024 * 1024
+/** Room for a full vault as base64 inside JSON. */
+export const MAX_REQUEST_BYTES = 96 * 1024 * 1024
+
 const base64 = z.string().regex(/^[A-Za-z0-9+/]*={0,2}$/)
 const bytes16 = base64.length(24)
 const bytes32 = base64.length(44)
@@ -46,7 +52,7 @@ export const Snapshot = z.strictObject({
   header: VaultHeader,
   rev: Rev,
   manifest: Sealed,
-  items: z.array(SealedItem).max(20_000),
+  items: z.array(SealedItem).max(MAX_ITEMS),
 })
 export type Snapshot = z.infer<typeof Snapshot>
 
@@ -56,8 +62,8 @@ export const CreateBody = z.strictObject({ authKey: AuthKey, snapshot: Snapshot 
 export const UnlockBody = z.strictObject({ authKey: AuthKey })
 export const CommitBody = z.strictObject({
   baseRev: Rev,
-  upserts: z.array(SealedItem).max(20_000),
-  deletes: z.array(z.uuid()).max(20_000),
+  upserts: z.array(SealedItem).max(MAX_ITEMS),
+  deletes: z.array(z.uuid()).max(MAX_ITEMS),
   manifest: Sealed,
 })
 export type CommitBody = z.infer<typeof CommitBody>
@@ -73,4 +79,4 @@ export type Status = { exists: false } | { exists: true; vaultId: string; kdf: K
 export type UnlockReply = { token: string; snapshot: Snapshot }
 export type ErrorCode =
   | 'bad_request' | 'forbidden' | 'not_found' | 'wrong_password' | 'locked'
-  | 'too_many_attempts' | 'conflict' | 'already_exists' | 'server_error'
+  | 'too_many_attempts' | 'vault_full' | 'conflict' | 'already_exists' | 'server_error'
