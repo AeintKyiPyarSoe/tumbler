@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="20" viewBox="0 0 154 20" role="img" aria-label="key: Argon2id, 64 MiB">
+  <title>key: Argon2id, 64 MiB</title>
+  <clipPath id="r"><rect width="154" height="20" rx="3"/></clipPath>
+  <g clip-path="url(#r)">
+    <path fill="#3a4568" d="M0 0h47v20H0z"/>
+    <path fill="#2340c8" d="M47 0h107v20H47z"/>
+  </g>
+  <path fill="#f4b92f" d="M6 4h2.500v5H6zm4 0h2.500v6H10zm4 0h2.500v4H14z"/><path fill="#fff" d="M6 10h2.500v5l-1.250 1.500L6 15zm4 1h2.500v4l-1.250 1.500L10 15zm4-2h2.500v6l-1.250 1.500L14 15z"/>
+  <g font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
+    <text x="22" y="14" fill="#fff" textLength="20">key</text>
+    <text x="53" y="14" fill="#fff" textLength="95">Argon2id, 64 MiB</text>
+  </g>
+</svg>

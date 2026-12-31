@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="207" height="20" viewBox="0 0 207 20" role="img" aria-label="server knows: nothing readable">
+  <title>server knows: nothing readable</title>
+  <clipPath id="r"><rect width="207" height="20" rx="3"/></clipPath>
+  <g clip-path="url(#r)">
+    <path fill="#3a4568" d="M0 0h101v20H0z"/>
+    <path fill="#f4b92f" d="M101 0h106v20H101z"/>
+  </g>
+  <path fill="#f4b92f" d="M6 4h2.500v5H6zm4 0h2.500v6H10zm4 0h2.500v4H14z"/><path fill="#fff" d="M6 10h2.500v5l-1.250 1.500L6 15zm4 1h2.500v4l-1.250 1.500L10 15zm4-2h2.500v6l-1.250 1.500L14 15z"/>
+  <g font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
+    <text x="22" y="14" fill="#fff" textLength="74">server knows</text>
+    <text x="107" y="14" fill="#141c38" textLength="94">nothing readable</text>
+  </g>
+</svg>

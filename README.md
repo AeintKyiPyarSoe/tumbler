@@ -2,6 +2,16 @@
 
 A zero-knowledge password manager that keeps its vault on your own machine.
 
+[![Windows program workflow status](https://github.com/AeintKyiPyarSoe/tumbler/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/AeintKyiPyarSoe/tumbler/actions/workflows/windows.yml)
+[![Latest release](https://img.shields.io/github/v/release/AeintKyiPyarSoe/tumbler?color=2340c8)](https://github.com/AeintKyiPyarSoe/tumbler/releases/latest)
+[![License](https://img.shields.io/github/license/AeintKyiPyarSoe/tumbler?color=2340c8)](LICENSE)
+[![Node version needed](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FAeintKyiPyarSoe%2Ftumbler%2Fmain%2Fpackage.json&query=%24.engines.node&label=node&color=2340c8)](#from-source)
+[![Runs on Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-2340c8)](#on-windows)
+
+[![The server knows nothing readable](docs/badges/zero-knowledge.svg)](#how-the-keys-work)
+[![Key made with Argon2id, 64 MiB](docs/badges/argon2id.svg)](#how-the-keys-work)
+[![Vault encrypted with AES-256-GCM](docs/badges/aes-256-gcm.svg)](#how-the-keys-work)
+
 The browser page does all the encryption. The local server stores the result in SQLite and never receives your master password, any key that opens the vault, or a single readable name, username or note. If someone copies the database, they get ciphertext and a slow guessing game.
 
 > [!WARNING]
